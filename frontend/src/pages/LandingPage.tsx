@@ -3,11 +3,11 @@
 
 function Navbar() {
     return (
-        <nav className="m-auto bg-[#FFF8F3] shadow-[0_2px_16px_rgba(171,53,0,0.08)]">
+        <nav className="m-auto bg-[#FFF8F3] shadow-[0_4px_8px_rgba(171,53,0,0.08)]">
             <div className="flex items-center justify-between mr-30 ml-30 py-6">
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 text-[#AB3500]">
+                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>book</span>
                     <h1 className="text-[24px] font-semibold leading-[1.5] tracking-[-0.01em] text-[#AB3500]"><a href="/">RemLearn</a></h1>
-                    <span className="w-2 h-2 rounded-full bg-[#AB3500] mb-1"></span>
                 </div>
                     <div className="flex items-center justify-between w-3/12 text-[14px] font-medium text-[#594139]">
                         <a className="flex items-center justify-center leading-[1.5] hover:text-[#AB3500]" href="#features">
@@ -23,10 +23,10 @@ function Navbar() {
                         </a>
                     </div>
                 <div className="flex items-center justify-center gap-6 text-[#594139]">
-                    <a className="hover:text-[#AB3500]" href="#">
+                    <a className="hover:text-[#AB3500]" href="/login">
                         Sign in
                     </a>
-                    <a className="bg-primary text-on-primary p-2 pl-6 pr-6 rounded-full transition-transform duration-500 ease-in-out hover:-translate-y-0.5" href="#">
+                    <a className="bg-primary text-on-primary p-2 pl-6 pr-6 rounded-full transition-transform duration-500 ease-in-out hover:-translate-y-0.5" href="/register">
                         Get started free
                     </a>
                 </div>
@@ -50,12 +50,16 @@ function Hero() {
                         Log a topic the second you learn it. We'll test you weekly and show you exactly where your knowledge is holding — and where it's fading.
                     </p>
                     <div className="flex flex-wrap gap-md">
-                        <button className="bg-primary text-on-primary px-xl py-md rounded-full font-label-lg text-label-lg transition-transform duration-500 ease-in-out hover:bg-secondary -translate-y-0.5 transition-colors hover-lift shadow-[0_8px_16px_rgba(171,53,0,0.2)]">
-                            Start tracking free
-                        </button>
+                        <a href="/register">
+                            <button className="bg-primary text-on-primary px-xl py-md rounded-full font-label-lg text-label-lg transition-transform duration-500 ease-in-out hover:bg-secondary -translate-y-0.5 transition-colors hover-lift shadow-[0_8px_16px_rgba(171,53,0,0.2)]">
+                                Start tracking free
+                            </button>
+                        </a>
+                        <a href="#how-it-works">
                         <button className="bg-transparent border-2 border-surface-dim text-on-surface px-xl py-md rounded-full font-label-lg text-label-lg hover:border-primary hover:text-primary transition-colors">
                             See how it works
                         </button>
+                        </a>
                     </div>
                 </div>
                 <div className="lg:col-span-6 relative h-[500px] hidden lg:block">
@@ -329,9 +333,11 @@ function FinalCTA() {
 
             <div className="max-w-[800px] mx-auto relative z-10">
                 <h2 className="font-headline-xl text-headline-xl mb-lg font-bold">Start remembering what you learn.</h2>
+                <a href="/register">
                 <button className="bg-surface-container-lowest text-primary px-xl py-md rounded-full font-label-lg text-label-lg transition-transform duration-500 ease-in-out hover:bg-surface transition-colors hover-lift shadow-lg">
                     Get RemLearn free
                 </button>
+                </a>
                 <p className="mt-md font-label-sm text-label-sm text-primary-fixed-dim">No credit card required. Setup takes 30 seconds.</p>
             </div>
         </section>
@@ -345,7 +351,8 @@ function Footer() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-lg max-w-[1200px] mx-auto">
                 <div className="col-span-1 md:col-span-2">
                     <div className="font-headline-md text-headline-md font-bold text-on-surface mb-sm flex items-center gap-xs">
-                        RemLearn<span className="w-2 h-2 rounded-full bg-primary mb-1"></span>
+                        <span className="material-symbols-outlined text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>book</span>
+                        RemLearn
                     </div>
                     <p className="font-body-md text-body-md text-on-surface-variant mb-lg">
                         The personal knowledge tracker that actually tests you. Built for lifelong learners.

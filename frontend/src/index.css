@@ -29,6 +29,10 @@
     animation: float 7s ease-in-out infinite 2s;
   }
 
+  .floating-card-slow {
+    animation: float 8s ease-in-out infinite 1s;
+  }
+
   .hover-lift {
     transition: transform 0.3s ease, box-shadow 0.3s ease;
   }
