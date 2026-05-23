@@ -1,0 +1,326 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum SourceType {
+  article
+  video
+  podcast
+  book
+  course
+  other
+}
+
+enum TestStatus {
+  in_progress
+  completed
+}
+
+enum QuestionOutcome {
+  correct
+  incorrect
+  not_learned
+  unanswered
+}
+
+enum SuggestionType {
+  adjacent_topic
+  new_insight
+}
+
+enum NotificationType {
+  streak_reminder
+  topic_decay
+  weekly_test_ready
+  spaced_repetition_due
+}
+
+enum RevisionSessionType {
+  post_test
+  on_demand
+}
+
+enum RevisionOutcome {
+  correct
+  incorrect
+  skipped
+}
+
+enum SRQStatus {
+  pending
+  due
+  completed
+  suspended
+}
+
+enum StabilityType {
+  stable       // maths, CS theory, business frameworks — long TTL
+  fast_moving  // web dev, AI, browser APIs — short TTL
+}
+
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  displayName         String
+  password            String    
+  currentStreakDays   Int       @default(0)
+  longestStreakDays   Int       @default(0)
+  lastLoggedDate      DateTime? @db.Date
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  bases                   Base[]
+  topics                  Topic[]
+  weeklyTests             WeeklyTest[]
+  depthMaps               DepthMap[]
+  spacedRepetitionQueue   SpacedRepetitionQueue[]
+  revisionSessions        RevisionSession[]
+  learnNextSuggestions    LearnNextSuggestion[]
+  notifications           Notification[]
+  weeklyDigests           WeeklyDigest[]
+
+  @@map("users")
+}
+
+
+model Base {
+  id            String        @id @default(uuid())
+  userId        String
+  name          String
+  colorHex      String        @default("#7F77DD")
+  icon          String        @default("brain")
+  stabilityType StabilityType @default(fast_moving)
+  // stabilityType drives TTL: fast_moving = 60-day question cache, stable = indefinite
+  createdAt     DateTime      @default(now())
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topics               Topic[]
+  depthMaps            DepthMap[]
+  learnNextSuggestions LearnNextSuggestion[]
+  testQuestions        TestQuestion[]
+
+  @@map("bases")
+}
+
+
+model Topic {
+  id         String      @id @default(uuid())
+  userId     String
+  baseId     String
+  title      String
+  note       String?
+  sourceUrl  String?
+  sourceType SourceType?
+  learnedOn  DateTime    @db.Date
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  base                  Base                    @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  testQuestions         TestQuestion[]
+  spacedRepetitionQueue SpacedRepetitionQueue[]
+
+  @@map("topics")
+}
+
+
+model WeeklyTest {
+  id             String     @id @default(uuid())
+  userId         String
+  weekStart      DateTime   @db.Date
+  weekEnd        DateTime   @db.Date
+  status         TestStatus @default(in_progress)
+  totalQuestions Int        @default(0)
+  correctCount   Int        @default(0)
+  skippedCount   Int        @default(0)
+  startedAt      DateTime   @default(now())
+  completedAt    DateTime?
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testQuestions    TestQuestion[]
+  revisionSessions RevisionSession[]
+
+  @@map("weekly_tests")
+}
+
+
+model TestQuestion {
+  id              String          @id @default(uuid())
+  weeklyTestId    String?
+  topicId         String
+  baseId          String
+  userId          String?
+  // NULL userId = shared pool; populated = personal question
+  isPool          Boolean         @default(true)
+  conceptTag      String
+  // snake_case concept label — deduplication key
+  questionText    String
+  answerText      String
+  sourceUrl       String?
+  sourceName      String?
+  scopingContext  String?
+  // stores the user's smart-scoping tap answer
+  outcome         QuestionOutcome @default(unanswered)
+  confidenceScore Int?
+  // 1–5, used to weight spaced repetition intervals
+  answeredAt      DateTime?
+  createdAt       DateTime        @default(now())
+
+  weeklyTest            WeeklyTest?             @relation(fields: [weeklyTestId], references: [id], onDelete: SetNull)
+  topic                 Topic                   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  base                  Base                    @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  revisionItems         RevisionItem[]
+  spacedRepetitionQueue SpacedRepetitionQueue[]
+
+  // Core deduplication constraint:
+  // no two pool questions can test the same concept at the same scoping depth
+  // for the same topic. Personal questions (isPool=false) are excluded.
+  @@unique([topicId, scopingContext, conceptTag], name: "unique_pool_concept")
+  @@index([topicId, scopingContext, isPool])
+  @@index([baseId, isPool, createdAt])
+  // baseId + createdAt index supports the TTL staleness check
+  @@map("test_questions")
+}
+
+
+model DepthMap {
+  id              String   @id @default(uuid())
+  userId          String
+  baseId          String
+  depthScore      Int      @default(0)
+  // 0–100; can be manually overridden by user
+  topicCount      Int      @default(0)
+  questionsSeen   Int      @default(0)
+  correctCount    Int      @default(0)
+  notLearnedCount Int      @default(0)
+  // notLearnedCount is the "I didn't learn this" signal accumulator
+  lastUpdated     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, baseId])
+  @@map("depth_maps")
+}
+
+
+model SpacedRepetitionQueue {
+  id               String    @id @default(uuid())
+  userId           String
+  topicId          String
+  testQuestionId   String?
+  intervalDays     Int       @default(3)
+  repetitionNumber Int       @default(1)
+  easeFactor       Float     @default(2.5)
+  // SM-2 algorithm ease factor; starts at 2.5, adjusts per performance
+  nextDueDate      DateTime  @db.Date
+  lastReviewedDate DateTime? @db.Date
+  status           SRQStatus @default(pending)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic        Topic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  testQuestion TestQuestion? @relation(fields: [testQuestionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, nextDueDate, status])
+  // index supports the scheduler query: "what's due today for this user?"
+  @@map("spaced_repetition_queue")
+}
+
+
+model RevisionSession {
+  id           String              @id @default(uuid())
+  userId       String
+  weeklyTestId String?
+  sessionType  RevisionSessionType @default(post_test)
+  startedAt    DateTime            @default(now())
+  completedAt  DateTime?
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weeklyTest   WeeklyTest?    @relation(fields: [weeklyTestId], references: [id], onDelete: SetNull)
+  revisionItems RevisionItem[]
+
+  @@map("revision_sessions")
+}
+
+
+model RevisionItem {
+  id                 String           @id @default(uuid())
+  revisionSessionId  String
+  testQuestionId     String
+  reExplanationText  String
+  reTestQuestion     String
+  reTestAnswer       String
+  outcome            RevisionOutcome?
+  answeredAt         DateTime?
+
+  revisionSession RevisionSession @relation(fields: [revisionSessionId], references: [id], onDelete: Cascade)
+  testQuestion    TestQuestion    @relation(fields: [testQuestionId], references: [id], onDelete: Cascade)
+
+  @@map("revision_items")
+}
+
+
+model LearnNextSuggestion {
+  id             String         @id @default(uuid())
+  userId         String?
+  // NULL = shared pool
+  baseId         String
+  suggestedTopic String
+  reason         String
+  sourceUrl      String?
+  suggestionType SuggestionType @default(adjacent_topic)
+  dismissed      Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  base Base  @relation(fields: [baseId], references: [id], onDelete: Cascade)
+
+  // Deduplication: no two pool suggestions for the same topic in the same base
+  @@unique([baseId, suggestedTopic], name: "unique_pool_suggestion")
+  @@index([baseId, suggestionType, dismissed])
+  @@map("learn_next_suggestions")
+}
+
+
+model Notification {
+  id               String           @id @default(uuid())
+  userId           String
+  topicId          String?
+  baseId           String?
+  notificationType NotificationType
+  message          String
+  read             Boolean          @default(false)
+  scheduledFor     DateTime
+  sentAt           DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, scheduledFor])
+  @@map("notifications")
+}
+
+model WeeklyDigest {
+  id               String   @id @default(uuid())
+  userId           String
+  weekStart        DateTime @db.Date
+  topicsLogged     Int      @default(0)
+  testsCompleted   Int      @default(0)
+  questionsCorrect Int      @default(0)
+  topicsMastered   Int      @default(0)
+  topicsSlipping   Int      @default(0)
+  topicsNew        Int      @default(0)
+  generatedAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@map("weekly_digests")
+}
