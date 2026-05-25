@@ -76,7 +76,7 @@ export default function Register() {
                         </button>
                     </div>
                     <p className="mt-md text-center font-body-md text-body-md text-on-surface-variant">
-                       Already remembering? <a className="font-bold text-[#e25925] hover:text-primary" href="/register">Log in →</a>
+                       Already remembering? <a className="font-bold text-[#e25925] hover:text-primary" href="/login">Log in →</a>
                     </p>
                 </div>
             </div>
